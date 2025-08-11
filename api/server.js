@@ -727,4 +727,3 @@ app.listen(process.env.PORT || 3000, () => {
 });
 
 /* ✅ Export Express app for Vercel */
-export default app;
