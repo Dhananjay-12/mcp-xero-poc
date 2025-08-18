@@ -92,12 +92,75 @@ app.get("/getInvoices", async (req, res) => {
 });
 
 /* -------------------- REST: Create Invoice -------------------- */
+// app.post("/createInvoice", async (req, res) => {
+//   if (!xeroTokens?.access_token) {
+//     return res
+//       .status(401)
+//       .send("Not connected to Xero. Visit /api/server/connect first.");
+//   }
+
+//   // Get tenant ID
+//   const connRes = await fetch("https://api.xero.com/connections", {
+//     headers: { Authorization: `Bearer ${xeroTokens.access_token}` },
+//   });
+//   const connections = await connRes.json();
+//   if (!connections.length) {
+//     return res.status(400).send("No Xero organisation connected.");
+//   }
+//   const tenantId = connections[0].tenantId;
+
+//   try {
+//     const invoicePayload = {
+//       Invoices: [
+//         {
+//           Type: "ACCREC", // Sales invoice
+//           Contact: {
+//             ContactID: req.body.contactId, // 👈 required
+//             // OR you can pass Name instead of ContactID
+//           },
+//           Date: new Date().toISOString().split("T")[0],
+//           DueDate: req.body.dueDate || null,
+//           LineItems: req.body.lineItems || [
+//             {
+//               Description: "Example Item",
+//               Quantity: 1,
+//               UnitAmount: 100,
+//               AccountCode: "200", // sales revenue account
+//             },
+//           ],
+//           Status: "AUTHORISED",
+//         },
+//       ],
+//     };
+
+//     const invoiceRes = await fetch(
+//       "https://api.xero.com/api.xro/2.0/Invoices",
+//       {
+//         method: "POST",
+//         headers: {
+//           Authorization: `Bearer ${xeroTokens.access_token}`,
+//           "Xero-tenant-id": tenantId,
+//           Accept: "application/json",
+//           "Content-Type": "application/json",
+//         },
+//         body: JSON.stringify(invoicePayload),
+//       }
+//     );
+
+//     const invoiceData = await invoiceRes.json();
+//     res.json(invoiceData);
+//   } catch (err) {
+//     console.error(err);
+//     res.status(500).send("Error creating invoice");
+//   }
+// });
+/* -------------------- REST: Create Invoice -------------------- */
 app.post("/createInvoice", async (req, res) => {
   if (!xeroTokens?.access_token) {
-    return res
-      .status(401)
-      .send("Not connected to Xero. Visit /api/server/connect first.");
+    return res.status(401).send("Not connected to Xero. Visit /connect first.");
   }
+
+  const { contactId, contactName, dueDate, lineItems } = req.body;
 
   // Get tenant ID
   const connRes = await fetch("https://api.xero.com/connections", {
@@ -109,50 +172,66 @@ app.post("/createInvoice", async (req, res) => {
   }
   const tenantId = connections[0].tenantId;
 
-  try {
-    const invoicePayload = {
-      Invoices: [
-        {
-          Type: "ACCREC", // Sales invoice
-          Contact: {
-            ContactID: req.body.contactId, // 👈 required
-            // OR you can pass Name instead of ContactID
-          },
-          Date: new Date().toISOString().split("T")[0],
-          DueDate: req.body.dueDate || null,
-          LineItems: req.body.lineItems || [
-            {
-              Description: "Example Item",
-              Quantity: 1,
-              UnitAmount: 100,
-              AccountCode: "200", // sales revenue account
-            },
-          ],
-          Status: "AUTHORISED",
-        },
-      ],
-    };
+  let resolvedContactId = contactId;
 
-    const invoiceRes = await fetch(
-      "https://api.xero.com/api.xro/2.0/Invoices",
+  // If only contactName is provided, try to resolve it to ContactID
+  if (!resolvedContactId && contactName) {
+    const contactsRes = await fetch(
+      `https://api.xero.com/api.xro/2.0/Contacts?where=Name=="${encodeURIComponent(
+        contactName
+      )}"`,
       {
-        method: "POST",
         headers: {
           Authorization: `Bearer ${xeroTokens.access_token}`,
           "Xero-tenant-id": tenantId,
           Accept: "application/json",
-          "Content-Type": "application/json",
         },
-        body: JSON.stringify(invoicePayload),
       }
     );
-
-    const invoiceData = await invoiceRes.json();
-    res.json(invoiceData);
-  } catch (err) {
-    console.error(err);
-    res.status(500).send("Error creating invoice");
+    const contacts = await contactsRes.json();
+    if (contacts?.Contacts?.length) {
+      resolvedContactId = contacts.Contacts[0].ContactID;
+    } else {
+      return res
+        .status(400)
+        .send(`Could not find contact with name: ${contactName}`);
+    }
   }
+
+  if (!resolvedContactId) {
+    return res
+      .status(400)
+      .send("Must provide either contactId or contactName.");
+  }
+
+  // Build invoice payload
+  const invoicePayload = {
+    Type: "ACCREC",
+    Contact: { ContactID: resolvedContactId },
+    Date: new Date().toISOString().split("T")[0],
+    DueDate: dueDate || new Date().toISOString().split("T")[0],
+    LineItems: lineItems,
+    Status: "AUTHORISED",
+  };
+
+  // Call Xero API
+  const createRes = await fetch("https://api.xero.com/api.xro/2.0/Invoices", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${xeroTokens.access_token}`,
+      "Xero-tenant-id": tenantId,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ Invoices: [invoicePayload] }),
+  });
+
+  const createData = await createRes.json();
+  if (!createRes.ok) {
+    return res.status(createRes.status).json(createData);
+  }
+
+  res.json(createData);
 });
 
 /* -------------------- MCP Server Setup -------------------- */
