@@ -10,9 +10,8 @@ dotenv.config();
 const app = express();
 app.use(express.json());
 
-let xeroTokens = null; // store tokens in memory for POC
+let xeroTokens = null;
 
-/* -------------------- OAuth Step 1: Connect -------------------- */
 app.get("/connect", (req, res) => {
   const authUrl =
     "https://login.xero.com/identity/connect/authorize?" +
@@ -26,7 +25,6 @@ app.get("/connect", (req, res) => {
   res.redirect(authUrl);
 });
 
-/* -------------------- OAuth Step 2: Callback -------------------- */
 app.get("/callback", async (req, res) => {
   const code = req.query.code;
   if (!code) {
@@ -57,11 +55,10 @@ app.get("/callback", async (req, res) => {
 
   xeroTokens = tokenData;
   res.send(
-    "✅ Xero connected! You can now call /api/server/getInvoices or use MCP"
+    "Xero connected! You can now call /api/server/getInvoices or use MCP"
   );
 });
 
-/* -------------------- REST: Get Invoices -------------------- */
 app.get("/getInvoices", async (req, res) => {
   if (!xeroTokens?.access_token) {
     return res
@@ -69,7 +66,6 @@ app.get("/getInvoices", async (req, res) => {
       .send("Not connected to Xero. Visit /api/server/connect first.");
   }
 
-  // Get tenant ID
   const connRes = await fetch("https://api.xero.com/connections", {
     headers: { Authorization: `Bearer ${xeroTokens.access_token}` },
   });
@@ -81,7 +77,6 @@ app.get("/getInvoices", async (req, res) => {
   console.log({ tenantId });
   const status = req.query.status || "AUTHORISED";
 
-  // Call invoices API
   const invoicesRes = await fetch(
     `https://api.xero.com/api.xro/2.0/Invoices?Statuses=${status}`,
     {
@@ -317,5 +312,3 @@ app.post("/messages", express.json(), async (req, res) => {
 app.listen(process.env.PORT || 3000, () => {
   console.log(`Server running on port ${process.env.PORT || 3000}`);
 });
-
-/* ✅ Export Express app for Vercel */
