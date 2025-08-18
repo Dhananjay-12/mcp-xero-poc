@@ -234,6 +234,60 @@ app.post("/createInvoice", async (req, res) => {
   res.json(createData);
 });
 
+/* -------------------- REST: Get Payments -------------------- */
+app.get("/getPayments", async (req, res) => {
+  if (!xeroTokens?.access_token) {
+    return res.status(401).send("Not connected to Xero. Visit /connect first.");
+  }
+
+  const connRes = await fetch("https://api.xero.com/connections", {
+    headers: { Authorization: `Bearer ${xeroTokens.access_token}` },
+  });
+  const connections = await connRes.json();
+  if (!connections.length) {
+    return res.status(400).send("No Xero organisation connected.");
+  }
+  const tenantId = connections[0].tenantId;
+
+  const paymentsRes = await fetch("https://api.xero.com/api.xro/2.0/Payments", {
+    headers: {
+      Authorization: `Bearer ${xeroTokens.access_token}`,
+      "Xero-tenant-id": tenantId,
+      Accept: "application/json",
+    },
+  });
+
+  const payments = await paymentsRes.json();
+  res.json(payments);
+});
+
+/* -------------------- REST: Get Contacts -------------------- */
+app.get("/getContacts", async (req, res) => {
+  if (!xeroTokens?.access_token) {
+    return res.status(401).send("Not connected to Xero. Visit /connect first.");
+  }
+
+  const connRes = await fetch("https://api.xero.com/connections", {
+    headers: { Authorization: `Bearer ${xeroTokens.access_token}` },
+  });
+  const connections = await connRes.json();
+  if (!connections.length) {
+    return res.status(400).send("No Xero organisation connected.");
+  }
+  const tenantId = connections[0].tenantId;
+
+  const contactsRes = await fetch("https://api.xero.com/api.xro/2.0/Contacts", {
+    headers: {
+      Authorization: `Bearer ${xeroTokens.access_token}`,
+      "Xero-tenant-id": tenantId,
+      Accept: "application/json",
+    },
+  });
+
+  const contacts = await contactsRes.json();
+  res.json(contacts);
+});
+
 /* -------------------- MCP Server Setup -------------------- */
 const server = new McpServer({ name: "xero-mcp", version: "1.0.0" });
 
@@ -368,6 +422,33 @@ server.tool(
     return { content: [{ type: "json", json: invoiceData }] };
   }
 );
+
+server.tool("getPayments", async () => {
+  if (!xeroTokens?.access_token) {
+    return {
+      content: [{ type: "text", text: "Not connected. Visit /connect first." }],
+    };
+  }
+
+  const connRes = await fetch("https://api.xero.com/connections", {
+    headers: { Authorization: `Bearer ${xeroTokens.access_token}` },
+  });
+  const connections = await connRes.json();
+  if (!connections.length) {
+    return { content: [{ type: "text", text: "No org connected" }] };
+  }
+  const tenantId = connections[0].tenantId;
+
+  const paymentsRes = await fetch("https://api.xero.com/api.xro/2.0/Payments", {
+    headers: {
+      Authorization: `Bearer ${xeroTokens.access_token}`,
+      "Xero-tenant-id": tenantId,
+      Accept: "application/json",
+    },
+  });
+  const payments = await paymentsRes.json();
+  return { content: [{ type: "json", json: payments }] };
+});
 
 /* -------------------- SSE Transport -------------------- */
 const transports = {};
