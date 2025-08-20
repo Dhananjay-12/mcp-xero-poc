@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "rootDir": "./",
+    "outDir": "./dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "moduleResolution": "nodenext",
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "api",
+    "server",
+    "handlers",
+    "clients",
+    "tools",
+    "helpers",
+    "types",
+    "consts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

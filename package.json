@@ -4,7 +4,10 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "start": "node api/server.js"
+    "build": "tsc",
+    "start": "node dist/api/server.js",
+    "dev": "ts-node api/server.ts",
+    "heroku-postbuild": "npm run build"
   },
   "keywords": [],
   "author": "",
@@ -19,5 +22,11 @@
     "node-fetch": "^3.3.2",
     "xero-node": "^13.0.0",
     "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.3.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.2"
   }
 }
